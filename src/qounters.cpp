@@ -2,6 +2,7 @@
 
 #include "HMUI/ImageView.hpp"
 #include "TMPro/TextMeshProUGUI.hpp"
+#include "GlobalNamespace/MultiplayerLocalActivePlayerFacade.hpp"
 #include "UnityEngine/UI/Graphic.hpp"
 #include "bsml/shared/BSML-Lite.hpp"
 #include "config.hpp"
@@ -457,6 +458,13 @@ std::pair<Transform*, HUD::Type> HUD::GetHUD() {
     for (auto& [name, type] : SupportedHUDs) {
         if (auto hud = GameObject::Find(name))
             return {hud->transform, type};
+    }
+    // fallback in case the multiplayer local player object has a different name
+    if (auto facade = Object::FindObjectOfType<GlobalNamespace::MultiplayerLocalActivePlayerFacade*>()) {
+        if (auto hud = MetaCore::Engine::FindRecursive(facade->transform, "HUD")) {
+            if (hud->gameObject->activeInHierarchy)
+                return {hud, HUD::Type::Multiplayer};
+        }
     }
     logger.error("Unable to find HUD object");
     return {nullptr, HUD::Type::Unsupported};

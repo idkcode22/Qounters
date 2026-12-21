@@ -42,6 +42,12 @@ add_library(
     ${COMPILE_ID} SHARED ${cpp_file_list} ${c_file_list} ${inline_hook_c} ${inline_hook_cpp}
 )
 
+# limit parallel compilation to avoid running out of memory with the large generated headers
+if(CMAKE_GENERATOR MATCHES "Ninja")
+    set_property(GLOBAL APPEND PROPERTY JOB_POOLS compile=4)
+    set_property(TARGET ${COMPILE_ID} PROPERTY JOB_POOL_COMPILE compile)
+endif()
+
 # add include dir as include dir
 target_include_directories(${COMPILE_ID} PRIVATE ${INCLUDE_DIR})
 

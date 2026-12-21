@@ -4,6 +4,7 @@
 #include "GlobalNamespace/EnvironmentOverrideSettingsPanelController.hpp"
 #include "GlobalNamespace/FlyingGameHUDRotation.hpp"
 #include "GlobalNamespace/LayerMasks.hpp"
+#include "GlobalNamespace/MultiplayerController.hpp"
 #include "GlobalNamespace/MultiplayerIntroAnimationController.hpp"
 #include "GlobalNamespace/MultiplayerLocalActivePlayerGameplayManager.hpp"
 #include "GlobalNamespace/MultiplayerLocalActivePlayerInGameMenuViewController.hpp"
@@ -20,6 +21,7 @@
 #include "environment.hpp"
 #include "gameplay.hpp"
 #include "main.hpp"
+#include "metacore/shared/delegates.hpp"
 #include "metacore/shared/events.hpp"
 #include "metacore/shared/internals.hpp"
 #include "metacore/shared/songs.hpp"
@@ -46,16 +48,28 @@ static bool TryInitialize() {
     if (!getConfig().Enabled.GetValue() || Environment::InSettings() || hidden || initialized ||
         getConfig().Noodle.GetValue() && !Utils::GetSimplifiedRequirements(MetaCore::Songs::GetSelectedKey(true)).empty())
         return false;
-    if (!MetaCore::Internals::stateValid)
+    if (!MetaCore::Internals::stateValid) {
         MetaCore::Events::AddCallback(MetaCore::Events::GameplaySceneStarted, TryInitialize, true);
-    else {
-        logger.info("Qounters start");
-        HUD::SetupObjects();
-        HUD::CreateQounters();
-        initialized = true;
-        MetaCore::Events::AddCallback(MetaCore::Events::MapEnded, Finish, true);
-        MetaCore::Events::AddCallback(MetaCore::Events::MapRestarted, Finish, true);
+        return true;
     }
+    // in multiplayer, the local player HUD does not exist until the gameplay state starts
+    auto [hud, hudType] = HUD::GetHUD();
+    if (hudType == HUD::Type::Unsupported) {
+        logger.debug("Qounters waiting for HUD");
+        return true;
+    }
+    // MetaCore may have initialized before the multiplayer gameplay controllers existed
+    if (!MetaCore::Internals::referencesValid) {
+        int restarts = MetaCore::Internals::restarts;
+        MetaCore::Internals::Initialize();
+        MetaCore::Internals::restarts = restarts;
+    }
+    logger.info("Qounters start");
+    HUD::SetupObjects();
+    HUD::CreateQounters();
+    initialized = true;
+    MetaCore::Events::AddCallback(MetaCore::Events::MapEnded, Finish, true);
+    MetaCore::Events::AddCallback(MetaCore::Events::MapRestarted, Finish, true);
     return true;
 }
 
@@ -69,6 +83,32 @@ MAKE_AUTO_HOOK_MATCH(
     }
 
     CoreGameHUDController_Initialize(self, initData);
+}
+
+MAKE_AUTO_HOOK_MATCH(
+    MultiplayerController_Start,
+    &MultiplayerController::Start,
+    void,
+    MultiplayerController* self
+) {
+    MultiplayerController_Start(self);
+
+    // ChangeState is too small to hook safely, so listen for the gameplay state instead
+    self->add_stateChangedEvent(MetaCore::Delegates::MakeSystemAction([](MultiplayerController_State state) {
+        if (state.value__ == 4)  // MultiplayerController::State::Gameplay
+            TryInitialize();
+    }));
+}
+
+MAKE_AUTO_HOOK_MATCH(
+    MultiplayerLocalActivePlayerGameplayManager_Start,
+    &MultiplayerLocalActivePlayerGameplayManager::Start,
+    void,
+    MultiplayerLocalActivePlayerGameplayManager* self
+) {
+    MultiplayerLocalActivePlayerGameplayManager_Start(self);
+
+    TryInitialize();
 }
 
 MAKE_AUTO_HOOK_MATCH(

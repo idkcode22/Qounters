@@ -174,6 +174,9 @@ Events::RegisterToEvent(Types::Sources::Text, "FPS", MetaCore::Events::Update);
 
 ## Credits
 
+- Buffy (Freebuff) for the merge of the multifix changes into the main repository
+- Buffy (Freebuff) for the fix that limits parallel compilation so builds do not run out of memory
+- Buffy (Freebuff) for the fix that makes qounters show up in multiplayer
 - [danrouse](https://github.com/danrouse) for the original port to quest, Qounters-
 - [FutureMapper](https://github.com/Futuremappermydud) for a bunch of help and general encouragement around the Unity update
 - [frto027](https://github.com/frto027) for a lot of help with and (questionably voluntary) debugging of the API
