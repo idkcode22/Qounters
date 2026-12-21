@@ -3,7 +3,10 @@ Param(
     [Switch] $clean,
 
     [Parameter(Mandatory=$false)]
-    [Switch] $help
+    [Switch] $help,
+
+    [Parameter(Mandatory=$false)]
+    [int] $Jobs = 4
 )
 
 if ($help -eq $true) {
@@ -28,4 +31,6 @@ if (($clean.IsPresent) -or (-not (Test-Path -Path "build"))) {
 }
 
 & cmake -G "Ninja" -DCMAKE_BUILD_TYPE="RelWithDebInfo" -B build -Wno-dev
-& cmake --build ./build
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+& cmake --build ./build --parallel $Jobs
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
